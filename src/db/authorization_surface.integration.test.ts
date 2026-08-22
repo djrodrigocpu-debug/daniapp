@@ -894,20 +894,44 @@ describe('Fase 6 — autorização server-side sobre a superfície inteira (0036
   // F · ISOLAMENTO REGIONAL E HIERÁRQUICO — os quatro papéis
   // =========================================================================
   describe('F · isolamento regional e hierárquico', () => {
-    it('ADMIN, REGIONAL e COORDENADOR consultam a Gestão Assistida mas NÃO a executam', async () => {
-      for (const [papel, uid] of [['admin', ID.uAdmin], ['regional', ID.uReg], ['coordenador', ID.uCoord1]] as const) {
+    // Até 22/08/2026 o ADMIN estava nos dois laços de recusa abaixo. A decisão
+    // do proprietário tornou o Administrador SUPERCONJUNTO dos papéis (migration
+    // 0054): ele saiu dos laços, a frase do servidor passou a citá-lo, e os dois
+    // caminhos positivos são provados em seguida — com retrato do banco ANTES e
+    // DEPOIS, para que "permitido" signifique "gravou", e não "não lançou".
+    it('REGIONAL e COORDENADOR consultam a Gestão Assistida mas NÃO a executam', async () => {
+      for (const [papel, uid] of [['regional', ID.uReg], ['coordenador', ID.uCoord1]] as const) {
         const m = await recusaSemEfeito(() =>
           rpc(uid, `select public.open_assisted_cycle($1,$2) as r`, [ID.opA, '2026-08-03']));
-        expect(`${papel}: ${m}`).toBe(`${papel}: apenas o gerente de canal responsavel executa a Gestao Assistida`);
+        expect(`${papel}: ${m}`).toBe(`${papel}: apenas o gerente de canal responsavel ou um administrador executa a Gestao Assistida`);
       }
     });
 
-    it('ADMIN, REGIONAL e COORDENADOR não iniciam a Auditoria Mensal', async () => {
-      for (const [papel, uid] of [['admin', ID.uAdmin], ['regional', ID.uReg], ['coordenador', ID.uCoord1]] as const) {
+    it('ADMIN executa a Gestão Assistida — superconjunto dos papéis (0054)', async () => {
+      const antes = await retrato();
+      const c = await rpc<{ id: string; operationId: string; status: string; weekStartDate: string }>(
+        ID.uAdmin, `select public.open_assisted_cycle($1,$2) as r`, [ID.opA, '2026-08-03']);
+      expect(c.operationId).toBe(ID.opA);
+      expect(c.weekStartDate).toBe('2026-08-03');
+      expect(c.status).toBe('draft');
+      expect(await retrato()).not.toEqual(antes);
+    });
+
+    it('REGIONAL e COORDENADOR não iniciam a Auditoria Mensal', async () => {
+      for (const [papel, uid] of [['regional', ID.uReg], ['coordenador', ID.uCoord1]] as const) {
         const m = await recusaSemEfeito(() =>
           rpc(uid, `select public.start_monthly_audit($1,$2) as r`, [ID.opA, '2026-09']));
-        expect(`${papel}: ${m}`).toBe(`${papel}: apenas o gerente de canal responsavel executa a Auditoria Mensal`);
+        expect(`${papel}: ${m}`).toBe(`${papel}: apenas o gerente de canal responsavel ou um administrador executa a Auditoria Mensal`);
       }
+    });
+
+    it('ADMIN inicia a Auditoria Mensal — superconjunto dos papéis (0054)', async () => {
+      const antes = await retrato();
+      const a = await rpc<{ id: string; competence: string; authorUserId: string }>(
+        ID.uAdmin, `select public.start_monthly_audit($1,$2) as r`, [ID.opA, '2026-11']);
+      expect(a.competence).toBe('2026-11');
+      expect(a.authorUserId).toBe(ID.uAdmin);
+      expect(await retrato()).not.toEqual(antes);
     });
 
     it('GC de outra coordenadoria não alcança a auditoria alheia — e a frase não distingue do inexistente', async () => {
@@ -926,7 +950,7 @@ describe('Fase 6 — autorização server-side sobre a superfície inteira (0036
       const m = await recusaSemEfeito(() =>
         rpc(ID.uCoord1, `select public.save_criterion_answer($1,$2::jsonb) as r`,
           [auditA.answerId, JSON.stringify({ status: 'conforme' })]));
-      expect(m).toBe('apenas o autor da auditoria responde aos criterios');
+      expect(m).toBe('apenas o autor da auditoria ou um administrador responde aos criterios');
     });
 
     it('coordenador de OUTRA coordenadoria não valida a avaliação alheia', async () => {
@@ -1241,10 +1265,11 @@ describe('Fase 6 — autorização server-side sobre a superfície inteira (0036
       const r = await db.query<{ e: string; n: number }>(`
         select event e, count(*)::int n from public.audit_logs group by 1 order by 1`);
       const eventos = Object.fromEntries(r.map((x) => [x.e, x.n]));
-      // Duas auditorias mensais iniciadas, dois ciclos abertos — e nada além disso
-      // vindo das dezenas de chamadas recusadas.
-      expect(eventos['monthly_audit_started']).toBe(2);
-      expect(eventos['assisted_cycle_opened']).toBe(2);
+      // Três auditorias mensais iniciadas e três ciclos abertos — as duas do
+      // cenário (A) e, desde 22/08/2026 (0054), a do caminho positivo do ADMIN
+      // em (F) — e nada além disso vindo das dezenas de chamadas recusadas.
+      expect(eventos['monthly_audit_started']).toBe(3);
+      expect(eventos['assisted_cycle_opened']).toBe(3);
       expect(eventos['monthly_audit_submitted']).toBe(1);
       expect(Object.keys(eventos)).not.toContain('assisted_cycle_closed');
     });

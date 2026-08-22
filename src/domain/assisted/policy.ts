@@ -9,7 +9,7 @@
  * Cada função tem contraparte nominal no servidor. Quando as duas discordarem,
  * quem está certo é o servidor.
  */
-import { AuthzSubject, hasRole } from '../authz/policy';
+import { AuthzSubject, hasRole, isAdmin } from '../authz/policy';
 import { IndicatorDirection } from '../model';
 import {
   AssistedCycle,
@@ -141,13 +141,21 @@ export function isDeviation(status: AssistedIndicatorStatus): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Quem EXECUTA a Gestão Assistida: o Gerente de Canal responsável pelo parceiro.
+ * Quem EXECUTA a Gestão Assistida: o Gerente de Canal responsável pelo parceiro
+ * — e o ADMINISTRADOR, em qualquer parceiro que alcance.
  *
- * Permissão administrativa NÃO é atalho (Matriz §3, nota ¹): ADMIN, REGIONAL e
- * COORDENADOR consultam e acompanham, mas não registram em nome do GC. Se a
- * operação vier a exigir isso, é regra de negócio ainda não declarada.
+ * Decisão do proprietário em 22/08/2026 (migration 0054): o admin é
+ * SUPERCONJUNTO dos papéis — o que o GC faz, o admin também faz. Até então a
+ * Matriz §3, nota ¹, tratava isso como "regra não declarada". REGIONAL e
+ * COORDENADOR continuam consultando e acompanhando sem executar: para eles a
+ * regra segue não declarada.
+ *
+ * O bypass é por `isAdmin`, não por relaxar o papel: o sujeito admin nunca
+ * carrega `assignedOperationIds` (`subjectFromSession`), e exigir vínculo dele
+ * seria negar o que o servidor já concede.
  */
 export function canOperateAssisted(subject: AuthzSubject, operationId: string): boolean {
+  if (isAdmin(subject)) return true;
   return hasRole(subject, 'channel_manager') && subject.assignedOperationIds.includes(operationId);
 }
 

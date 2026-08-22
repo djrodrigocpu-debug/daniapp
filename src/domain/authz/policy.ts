@@ -48,15 +48,20 @@ export function canAccessOperation(subject: AuthzSubject, op: ScopedOperation): 
 }
 
 /**
- * Pode validar (aprovar/devolver) a avaliação? Coordenador com acesso à operação
- * E que NÃO é o autor (§5.3; Anexo D — T02: ninguém aprova a própria submissão).
+ * Pode validar (aprovar/devolver) a avaliação? Coordenador (ou Administrador)
+ * com acesso à operação E que NÃO é o autor (§5.3; Anexo D — T02: ninguém
+ * aprova a própria submissão).
+ *
+ * O Administrador entrou em 22/08/2026 (superconjunto dos papéis — migration
+ * 0054, que fez o mesmo em `app.can_validate`). A anti-auto-validação vem
+ * ANTES do papel e alcança o admin do mesmo jeito.
  */
 export function canValidate(
   subject: AuthzSubject,
   evaluation: { authorUserId: string; operation: ScopedOperation },
 ): boolean {
   if (evaluation.authorUserId === subject.userId) return false; // sem autoaprovação
-  if (!hasRole(subject, 'coordinator')) return false;
+  if (!hasRole(subject, 'coordinator') && !isAdmin(subject)) return false;
   return canAccessOperation(subject, evaluation.operation);
 }
 

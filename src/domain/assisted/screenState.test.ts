@@ -61,10 +61,13 @@ describe('decideAssistedScreenState', () => {
     expect(s.kind).toBe('unauthorized');
   });
 
-  it('recusa de papel também — inclusive quando o ator é administrador', () => {
+  // O título dizia "inclusive quando o ator é administrador": desde 22/08/2026
+  // (migration 0054) o administrador não recebe mais esta recusa — ela é a do
+  // regional e do coordenador. A asserção continua válida; o enunciado mudou.
+  it('recusa de papel também — a frase que regional e coordenador recebem', () => {
     const s = decideAssistedScreenState({
       loading: false,
-      errorMessage: 'apenas o gerente de canal responsavel executa a Gestao Assistida',
+      errorMessage: 'apenas o gerente de canal responsavel ou um administrador executa a Gestao Assistida',
       cycle: null,
     });
     expect(s.kind).toBe('unauthorized');
@@ -96,7 +99,7 @@ describe('classificação das recusas', () => {
     expect(isAuthorizationRefusal('operacao fora do escopo')).toBe(true);
     expect(isAuthorizationRefusal('ciclo inexistente ou fora do escopo')).toBe(true);
     expect(isAuthorizationRefusal('item inexistente ou fora do escopo')).toBe(true);
-    expect(isAuthorizationRefusal('apenas o gerente de canal responsavel executa a Gestao Assistida')).toBe(true);
+    expect(isAuthorizationRefusal('apenas o gerente de canal responsavel ou um administrador executa a Gestao Assistida')).toBe(true);
     expect(isAuthorizationRefusal('autenticacao obrigatoria')).toBe(true);
   });
 

@@ -529,9 +529,13 @@ describe('Auditoria Mensal por competência (0042–0044)', () => {
       expect(e?.message).toMatch(/nao pertence a auditoria do criterio/i);
     });
 
-    it('só o AUTOR responde — coordenador, regional e admin consultam', async () => {
+    // Até 22/08/2026 o ADMIN estava no laço de recusa. A decisão do proprietário
+    // tornou o Administrador SUPERCONJUNTO dos papéis (migration 0054): a guarda
+    // de AUTORIA passou a abrir exceção para ele. Coordenador e Regional seguem
+    // consultando sem responder.
+    it('só o AUTOR responde — coordenador e regional consultam', async () => {
       const a = await iniciar(db, ID.uGcA, ID.opA, '2026-09');
-      for (const u of [ID.uCoord1, ID.uReg, ID.uAdmin]) {
+      for (const u of [ID.uCoord1, ID.uReg]) {
         const e = await responder(db, u, crit(a, 'CRIT-01').answer.id, { status: 'conforme' })
           .then(() => null, (x: Error) => x);
         expect(e?.message, `usuario ${u}`).toMatch(/apenas o autor/i);
@@ -539,6 +543,18 @@ describe('Auditoria Mensal por competência (0042–0044)', () => {
       const lido = await db.asUser(ID.uCoord1, (tx) =>
         tx.query<{ a: MonthlyAudit }>(`select public.get_monthly_audit($1,$2) as a`, [ID.opA, '2026-09']));
       expect(lido[0].a.id).toBe(a.id);
+    });
+
+    it('ADMIN responde auditoria aberta pelo GC — superconjunto dos papéis (0054)', async () => {
+      const a = await iniciar(db, ID.uGcA, ID.opA, '2032-01');
+      const c = await responder(db, ID.uAdmin, crit(a, 'CRIT-01').answer.id, { status: 'conforme' });
+      expect(c.answer.status).toBe('conforme');
+      expect(c.answer.answeredBy).toBe(ID.uAdmin); // o ator real fica registrado
+
+      // O autor continua sendo quem ABRIU a auditoria.
+      const lido = await db.asUser(ID.uGcA, (tx) =>
+        tx.query<{ a: MonthlyAudit }>(`select public.get_monthly_audit($1,$2) as a`, [ID.opA, '2032-01']));
+      expect(lido[0].a.authorUserId).toBe(ID.uGcA);
     });
 
     it('GC de outro parceiro não alcança a resposta', async () => {
@@ -1093,8 +1109,12 @@ describe('Auditoria Mensal por competência (0042–0044)', () => {
       expect(e?.message).toMatch(/fora do escopo/i);
     });
 
-    it('COORDENADOR, REGIONAL e ADMIN consultam, mas NÃO iniciam', async () => {
-      for (const u of [ID.uCoord1, ID.uReg, ID.uAdmin]) {
+    // Até 22/08/2026 o ADMIN estava neste laço. Decisão do proprietário: admin é
+    // SUPERCONJUNTO dos papéis (migration 0054) — ver o bloco
+    // "ADMIN superconjunto (0054)" abaixo, que prova o caminho positivo e que a
+    // anti-auto-validação continua alcançando o admin.
+    it('COORDENADOR e REGIONAL consultam, mas NÃO iniciam', async () => {
+      for (const u of [ID.uCoord1, ID.uReg]) {
         const e = await iniciar(db, u, ID.opA, '2030-02').then(() => null, (x: Error) => x);
         expect(e?.message, `usuario ${u}`).toMatch(/apenas o gerente de canal/i);
       }
@@ -1105,6 +1125,105 @@ describe('Auditoria Mensal por competência (0042–0044)', () => {
         .asUser(ID.uCoord2, (tx) => tx.query(`select public.get_monthly_audit($1,'2029-01')`, [ID.opA]))
         .then(() => null).catch((x: Error) => x);
       expect(e?.message).toMatch(/fora do escopo/i);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // Decisão do proprietário em 22/08/2026 (migration 0054): o Administrador é
+  // SUPERCONJUNTO dos papéis — cria, responde, anexa, remove evidência, registra
+  // plano e envia, inclusive em auditoria aberta por outro autor. O que NÃO muda
+  // é a segregação: ninguém valida a própria auditoria — e "própria" passou a
+  // incluir quem ENVIOU (`evaluations.submitted_by`), para que o admin que envia
+  // em nome do GC não possa aprovar o que ele mesmo produziu.
+  describe('ADMIN superconjunto (0054)', () => {
+    const ler = (user: string, comp: string) =>
+      db.asUser(user, (tx) =>
+        tx.query<{ a: MonthlyAudit }>(`select public.get_monthly_audit($1,$2) as a`, [ID.opA, comp]),
+      ).then((r) => r[0].a);
+
+    it('inicia a auditoria da competência sem vínculo com o parceiro, e vira o autor', async () => {
+      const a = await iniciar(db, ID.uAdmin, ID.opA, '2032-02');
+      expect(a.competence).toBe('2032-02');
+      expect(a.authorUserId).toBe(ID.uAdmin);
+      expect(a.criteria.length).toBe(3);
+
+      // Idempotência continua sendo da competência: o GC reabre e recebe a mesma.
+      const mesma = await iniciar(db, ID.uGcA, ID.opA, '2032-02');
+      expect(mesma.id).toBe(a.id);
+    });
+
+    it('anexa evidência em auditoria do GC e remove — a dele e a do GC', async () => {
+      const a = await iniciar(db, ID.uGcA, ID.opA, '2032-03');
+      const doAdmin = await anexarEvidenciaMensal(db, ID.uAdmin, a.id, 'CRIT-01');
+      const doGc = await anexarEvidenciaMensal(db, ID.uGcA, a.id, 'CRIT-01');
+      expect(crit(await ler(ID.uAdmin, '2032-03'), 'CRIT-01').answer.evidences).toHaveLength(2);
+
+      await db.asUser(ID.uAdmin, (tx) =>
+        tx.query(`select public.remove_evidence($1,$2)`, [a.id, doGc.evidenceId]));
+      await db.asUser(ID.uAdmin, (tx) =>
+        tx.query(`select public.remove_evidence($1,$2)`, [a.id, doAdmin.evidenceId]));
+      expect(crit(await ler(ID.uAdmin, '2032-03'), 'CRIT-01').answer.evidences).toHaveLength(0);
+
+      const restantes = await db.query<{ n: number }>(
+        `select count(*)::int n from public.evidence_files where id in ($1,$2)`,
+        [doAdmin.evidenceId, doGc.evidenceId]);
+      expect(restantes[0].n).toBe(0);
+    });
+
+    it('preenche, registra plano e ENVIA auditoria aberta pelo GC — e então NÃO a valida', async () => {
+      const a = await iniciar(db, ID.uGcA, ID.opA, '2032-04');
+      await anexarEvidenciaMensal(db, ID.uAdmin, a.id, 'CRIT-01');
+      await responder(db, ID.uAdmin, crit(a, 'CRIT-01').answer.id, { status: 'conforme' });
+      await responder(db, ID.uAdmin, crit(a, 'CRIT-02').answer.id, {
+        status: 'nao_aplicavel', justification: 'Operacao sem equipe propria neste mes',
+      });
+      await responder(db, ID.uAdmin, crit(a, 'CRIT-03').answer.id, {
+        status: 'nao_conforme', diagnosis: 'Painel retirado durante a reforma',
+      });
+      await criarPlano(db, ID.uAdmin, ID.opA, a.id, crit(a, 'CRIT-03').answer.id);
+
+      const enviada = await enviar(db, ID.uAdmin, a.id);
+      expect(enviada.status).toBe('submitted');
+
+      const row = await db.query<{ author: string; submitted_by: string }>(
+        `select author_user_id::text author, submitted_by::text submitted_by
+           from public.evaluations where id=$1`, [a.id]);
+      expect(row[0].author).toBe(ID.uGcA);       // quem abriu
+      expect(row[0].submitted_by).toBe(ID.uAdmin); // quem enviou
+
+      // Quem ENVIOU não valida — é a brecha que a 0054 fecha.
+      const eAdmin = await validar(db, ID.uAdmin, a.id, 'approved').then(() => null, (x: Error) => x);
+      expect(eAdmin?.message).toMatch(/validar a propria avaliacao/i);
+      // O AUTOR também não, como sempre.
+      const eGc = await validar(db, ID.uGcA, a.id, 'approved').then(() => null, (x: Error) => x);
+      expect(eGc?.message).toMatch(/validar a propria avaliacao/i);
+      // O coordenador valida.
+      const aprovada = await validar(db, ID.uCoord1, a.id, 'approved');
+      expect(aprovada.status).toBe('approved');
+    });
+
+    it('como AUTOR, envia a própria auditoria e NÃO a valida; o coordenador valida', async () => {
+      const a = await iniciar(db, ID.uAdmin, ID.opA, '2032-05');
+      await anexarEvidenciaMensal(db, ID.uAdmin, a.id, 'CRIT-01');
+      await responder(db, ID.uAdmin, crit(a, 'CRIT-01').answer.id, { status: 'conforme' });
+      await responder(db, ID.uAdmin, crit(a, 'CRIT-02').answer.id, { status: 'conforme' });
+      await responder(db, ID.uAdmin, crit(a, 'CRIT-03').answer.id, { status: 'conforme' });
+      const enviada = await enviar(db, ID.uAdmin, a.id);
+      expect(enviada.status).toBe('submitted');
+
+      const e = await validar(db, ID.uAdmin, a.id, 'approved').then(() => null, (x: Error) => x);
+      expect(e?.message).toMatch(/validar a propria avaliacao/i);
+      const aprovada = await validar(db, ID.uCoord1, a.id, 'approved');
+      expect(aprovada.status).toBe('approved');
+    });
+
+    it('auditoria enviada ANTES da 0054 (submitted_by nulo) continua validável por quem não é autor', async () => {
+      const a = await iniciar(db, ID.uGcA, ID.opA, '2032-06');
+      await preencherEEnviar(db, a);
+      // Simula o histórico: enviada antes de existir a coluna.
+      await db.exec(`update public.evaluations set submitted_by = null where id = '${a.id}'`);
+      const aprovada = await validar(db, ID.uAdmin, a.id, 'approved');
+      expect(aprovada.status).toBe('approved');
     });
 
     it('a RLS esconde os critérios alheios na leitura DIRETA da tabela', async () => {

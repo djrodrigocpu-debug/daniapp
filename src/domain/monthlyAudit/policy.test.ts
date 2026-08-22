@@ -235,14 +235,34 @@ describe('autorização', () => {
     expect(canOperateMonthly(gc(['op-2']), 'op-1')).toBe(false);
   });
 
-  it('ADMIN, REGIONAL e COORDENADOR não respondem em nome do GC', () => {
-    for (const roles of [['admin'], ['regional'], ['coordinator']] as const) {
+  // Até 22/08/2026 este bloco incluía o ADMIN entre os recusados. A decisão do
+  // proprietário tornou o admin SUPERCONJUNTO dos papéis (migration 0054); a
+  // asserção foi INVERTIDA para o admin e mantida para regional e coordenador.
+  it('ADMIN cria, responde e envia — superconjunto, mesmo sem vínculo', () => {
+    const admin: AuthzSubject = {
+      userId: 'u', roles: ['admin'], regionIds: [], coordinationIds: [], assignedOperationIds: [],
+    };
+    expect(canOperateMonthly(admin, 'op-1')).toBe(true);
+  });
+
+  it('REGIONAL e COORDENADOR não respondem em nome do GC', () => {
+    for (const roles of [['regional'], ['coordinator']] as const) {
       const s: AuthzSubject = {
         userId: 'u', roles: [...roles], regionIds: ['r-1'], coordinationIds: ['c-1'],
         assignedOperationIds: ['op-1'],
       };
       expect(canOperateMonthly(s, 'op-1'), roles[0]).toBe(false);
     }
+  });
+
+  it('o ADMIN que é AUTOR não valida a própria auditoria — a segregação alcança o superconjunto', () => {
+    const admin: AuthzSubject = {
+      userId: 'u-admin', roles: ['admin'], regionIds: [], coordinationIds: [], assignedOperationIds: [],
+    };
+    const propria = audit([], { status: 'submitted', authorUserId: 'u-admin' });
+    const alheia = audit([], { status: 'submitted', authorUserId: 'u-gc' });
+    expect(canValidateMonthly(admin, propria)).toBe(false);
+    expect(canValidateMonthly(admin, alheia)).toBe(true);
   });
 
   it('quem valida NÃO é o autor, e só valida o que está aguardando validação', () => {

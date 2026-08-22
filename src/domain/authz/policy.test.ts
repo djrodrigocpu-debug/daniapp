@@ -63,6 +63,17 @@ describe('canValidate (T02 — sem autoaprovação)', () => {
     const gc = subject({ userId: 'u3', roles: ['channel_manager'], assignedOperationIds: ['op-A'] });
     expect(canValidate(gc, { authorUserId: 'u2', operation: opA })).toBe(false);
   });
+  // 22/08/2026 — admin superconjunto (migration 0054): valida como o coordenador,
+  // em qualquer operação, e a anti-autoaprovação o alcança do mesmo jeito.
+  it('admin valida submissão de outro, em qualquer operação', () => {
+    const admin = subject({ userId: 'u9', roles: ['admin'] });
+    expect(canValidate(admin, { authorUserId: 'u2', operation: opA })).toBe(true);
+    expect(canValidate(admin, { authorUserId: 'u2', operation: opB })).toBe(true);
+  });
+  it('admin NÃO valida a própria submissão', () => {
+    const admin = subject({ userId: 'u9', roles: ['admin'] });
+    expect(canValidate(admin, { authorUserId: 'u9', operation: opA })).toBe(false);
+  });
 });
 
 describe('gestão de indicadores (D-05)', () => {

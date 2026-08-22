@@ -185,6 +185,17 @@ describe('workflow do plano no servidor (RPC + trigger)', () => {
     expect((res[0].plan as { status: string }).status).toBe('validated');
   });
 
+  it('Administrador que CRIOU o plano também não o valida — a segregação alcança o superconjunto (0054)', async () => {
+    const planId = await createPlan(db, ID.uAdmin);
+    await setStatus(db, ID.uAdmin, planId, 'in_progress');
+    await setStatus(db, ID.uAdmin, planId, 'completed');
+    const e = await db.asUser(ID.uAdmin, (tx) =>
+      tx.expectError(`select public.update_action_status($1,'validated')`, [planId]));
+    expect(String(e)).toMatch(/quem criou o plano/);
+    const res = await setStatus(db, ID.uCoord1, planId, 'validated'); // outro validador pode
+    expect((res[0].plan as { status: string }).status).toBe('validated');
+  });
+
   it('validado é TERMINAL: não reabre, não edita, não muda', async () => {
     const planId = await createPlan(db, ID.uGcA);
     await setStatus(db, ID.uGcA, planId, 'in_progress');

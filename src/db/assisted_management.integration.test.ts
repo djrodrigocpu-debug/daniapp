@@ -918,8 +918,14 @@ describe('Gestão Assistida — ciclo semanal (0039–0041)', () => {
       expect(e?.message).toMatch(/fora do escopo/i);
     });
 
-    it('COORDENADOR, REGIONAL e ADMIN consultam, mas NÃO executam', async () => {
-      for (const u of [ID.uCoord1, ID.uReg, ID.uAdmin]) {
+    // Até 22/08/2026 o ADMIN estava neste laço, e havia um segundo teste —
+    // "permissão administrativa NÃO é atalho: admin também é recusado no
+    // fechamento". A decisão do proprietário tornou o Administrador
+    // SUPERCONJUNTO dos papéis (migration 0054): os dois foram INVERTIDOS nos
+    // três testes seguintes, não apagados. Coordenador e Regional continuam
+    // consultando sem executar — para eles a regra segue não declarada.
+    it('COORDENADOR e REGIONAL consultam, mas NÃO executam', async () => {
+      for (const u of [ID.uCoord1, ID.uReg]) {
         const e = await abrir(db, u, ID.opA, SEG).then(
           () => null,
           (x: Error) => x,
@@ -935,13 +941,58 @@ describe('Gestão Assistida — ciclo semanal (0039–0041)', () => {
       }
     });
 
-    it('permissão administrativa NÃO é atalho: admin também é recusado no fechamento', async () => {
-      const c = await abrir(db, ID.uGcA, ID.opA, SEG);
-      const e = await fechar(db, ID.uAdmin, c.id).then(
-        () => null,
-        (x: Error) => x,
+    it('ADMIN é superconjunto: abre o ciclo sem vínculo com o parceiro (0054)', async () => {
+      const SEMANA = '2027-03-01'; // segunda-feira; semana própria, sem colisão com as demais
+      const c = await abrir(db, ID.uAdmin, ID.opA, SEMANA);
+      expect(c.operationId).toBe(ID.opA);
+      expect(c.weekStartDate).toBe(SEMANA);
+      expect(c.status).toBe('draft');
+      expect(c.entries.length).toBeGreaterThan(0);
+
+      // A unicidade continua sendo da SEMANA: o GC responsável reabre e recebe o
+      // mesmo ciclo — o admin não criou um segundo caminho.
+      const mesmo = await abrir(db, ID.uGcA, ID.opA, SEMANA);
+      expect(mesmo.id).toBe(c.id);
+
+      // E o admin também consulta, como sempre consultou.
+      const lido = await db.asUser(ID.uAdmin, (tx) =>
+        tx.query<{ c: CycleDto | null }>(`select public.get_assisted_cycle($1,$2::date) as c`, [
+          ID.opA, SEMANA,
+        ]),
       );
-      expect(e?.message).toMatch(/apenas o gerente de canal/i);
+      expect(lido[0].c?.id).toBe(c.id);
+    });
+
+    it('ADMIN registra, cria o plano do desvio e FECHA ciclo aberto pelo GC (0054)', async () => {
+      const SEMANA = '2027-03-08';
+      const c = await abrir(db, ID.uGcA, ID.opA, SEMANA);
+      const h = entrada(c, 'IND-GA-H'); // meta 80, tolerância 5% → atenção a partir de 76
+      const l = entrada(c, 'IND-GA-L'); // meta 10, tolerância 2%
+
+      const hh = await salvar(db, ID.uAdmin, h.id, {
+        actual: 70, sourcePeriod: '2027-03', sourceConsultedAt: '2027-03-08',
+      });
+      expect(hh.status).toBe('nao_conforme');
+      expect(hh.recordedBy).toBe(ID.uAdmin); // o ator real fica registrado
+
+      const ll = await salvar(db, ID.uAdmin, l.id, {
+        actual: 5, sourcePeriod: '2027-03', sourceConsultedAt: '2027-03-08',
+      });
+      expect(ll.status).toBe('conforme');
+
+      // O desvio exige diagnóstico e plano — as guardas de fechamento não mudam
+      // para o admin; ele as cumpre como o GC cumpriria.
+      await salvar(db, ID.uAdmin, h.id, { diagnosis: 'Equipe reduzida no periodo' });
+      await criarPlano(db, ID.uAdmin, ID.opA, h.id);
+
+      const fechado = await fechar(db, ID.uAdmin, c.id);
+      expect(fechado.status).toBe('closed');
+      const row = await db.query<{ closed_by: string; author: string }>(
+        `select closed_by::text, author_user_id::text author from public.assisted_cycles where id=$1`,
+        [c.id],
+      );
+      expect(row[0].closed_by).toBe(ID.uAdmin);
+      expect(row[0].author).toBe(ID.uGcA); // quem abriu continua sendo o autor
     });
 
     it('coordenador de OUTRA coordenadoria não enxerga o ciclo', async () => {

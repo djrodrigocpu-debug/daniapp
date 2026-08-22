@@ -206,9 +206,20 @@ describe('autorização — espelho de app.is_assisted_operator', () => {
     expect(canOperateAssisted(gc(['op-2']), 'op-1')).toBe(false);
   });
 
-  it('ADMIN, REGIONAL e COORDENADOR não executam — permissão não é atalho', () => {
+  // Até 22/08/2026 este bloco afirmava que o ADMIN também era recusado
+  // ("permissão não é atalho"). A decisão do proprietário tornou o admin
+  // SUPERCONJUNTO dos papéis (migration 0054); a asserção foi INVERTIDA para o
+  // admin e mantida para regional e coordenador, cuja regra segue não declarada.
+  it('ADMIN executa — superconjunto dos papéis, mesmo sem vínculo com a operação', () => {
+    const admin: AuthzSubject = {
+      userId: 'u', roles: ['admin'], regionIds: [], coordinationIds: [], assignedOperationIds: [],
+    };
+    expect(canOperateAssisted(admin, 'op-1')).toBe(true);
+    expect(canOperateAssisted(admin, 'op-qualquer')).toBe(true);
+  });
+
+  it('REGIONAL e COORDENADOR não executam — para eles a regra segue não declarada', () => {
     const outros: AuthzSubject[] = [
-      { userId: 'u', roles: ['admin'], regionIds: [], coordinationIds: [], assignedOperationIds: ['op-1'] },
       { userId: 'u', roles: ['regional'], regionIds: ['r-1'], coordinationIds: [], assignedOperationIds: ['op-1'] },
       { userId: 'u', roles: ['coordinator'], regionIds: [], coordinationIds: ['c-1'], assignedOperationIds: ['op-1'] },
     ];

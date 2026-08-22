@@ -10,7 +10,7 @@
  * Cada função tem contraparte nominal no servidor. Quando as duas discordarem,
  * quem está certo é o servidor.
  */
-import { AuthzSubject, hasRole } from '../authz/policy';
+import { AuthzSubject, hasRole, isAdmin } from '../authz/policy';
 import {
   CriterionAnswerStatus,
   MaterializedCriterion,
@@ -132,12 +132,20 @@ export function isProvisionalScore(scoreRule: string): boolean {
 // ---------------------------------------------------------------------------
 
 /**
- * Quem CRIA, RESPONDE e ENVIA: o Gerente de Canal responsável pelo parceiro.
+ * Quem CRIA, RESPONDE e ENVIA: o Gerente de Canal responsável pelo parceiro —
+ * e o ADMINISTRADOR, em qualquer parceiro que alcance.
  *
- * Permissão administrativa NÃO é atalho (Matriz §4, nota ¹): ADMIN, REGIONAL e
- * COORDENADOR consultam e VALIDAM, mas não respondem em nome do GC.
+ * Decisão do proprietário em 22/08/2026 (migration 0054): o admin é
+ * SUPERCONJUNTO dos papéis. No servidor isso vale tanto para o gate de papel
+ * (`start_monthly_audit`) quanto para os gates de AUTORIA (`save_criterion_answer`,
+ * `submit_monthly_audit`, evidências e plano de não conformidade): o admin pode
+ * agir sobre auditoria aberta por outro. REGIONAL e COORDENADOR continuam
+ * consultando e VALIDANDO, sem responder em nome do GC.
+ *
+ * A anti-auto-validação continua valendo para o admin — ver `canValidateMonthly`.
  */
 export function canOperateMonthly(subject: AuthzSubject, operationId: string): boolean {
+  if (isAdmin(subject)) return true;
   return hasRole(subject, 'channel_manager') && subject.assignedOperationIds.includes(operationId);
 }
 
