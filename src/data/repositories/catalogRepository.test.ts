@@ -168,6 +168,52 @@ describe('SupabaseCatalogRepository — contrato emitido', () => {
   });
 });
 
+describe('SupabaseCatalogRepository — leitura direta da configuração regional', () => {
+  it('o código do indicador vem do embed indicator_definitions(code) — o cartão deixa de se chamar só "Indicador"', async () => {
+    const { client } = fakeClient({
+      tables: {
+        indicator_regional_configs: {
+          data: [{
+            id: 'c1', region_id: 'r1', indicator_definition_id: 'i1',
+            indicator_definitions: { code: 'IND-007' },
+            indicator_regional_config_versions: [],
+            audit_criteria: [{
+              id: 'cr1', config_id: 'c1', code: 'CRIT-01', lifecycle: 'active',
+              audit_criteria_versions: [{
+                id: 'crv1', version_number: 1, question: 'Existe rotina?', description: null, guidance: null,
+                sort_order: 1, required: true, evidence_required: true, allows_na: false,
+                requires_justification: false, status: 'published', active: true,
+                effective_from: '2026-08-01', effective_to: null,
+              }],
+            }],
+          }],
+        },
+      },
+    });
+    const r = await new SupabaseCatalogRepository(client).listRegionalConfigs('r1');
+    if (!isOk(r)) throw new Error('esperava sucesso');
+    expect(r.value[0].indicatorCode).toBe('IND-007');
+    expect(r.value[0].criteria[0].code).toBe('CRIT-01');
+    expect(r.value[0].criteria[0].versions[0].evidenceRequired).toBe(true);
+  });
+
+  it('embed ausente ou em forma de lista não quebra a tradução', async () => {
+    const { client } = fakeClient({
+      tables: {
+        indicator_regional_configs: {
+          data: [
+            { id: 'c1', region_id: 'r1', indicator_definition_id: 'i1', indicator_definitions: [{ code: 'IND-008' }] },
+            { id: 'c2', region_id: 'r1', indicator_definition_id: 'i2' },
+          ],
+        },
+      },
+    });
+    const r = await new SupabaseCatalogRepository(client).listRegionalConfigs('r1');
+    if (!isOk(r)) throw new Error('esperava sucesso');
+    expect(r.value.map((c) => c.indicatorCode)).toEqual(['IND-008', '']);
+  });
+});
+
 describe('UnavailableCatalogRepository não finge', () => {
   const repo = new UnavailableCatalogRepository();
 

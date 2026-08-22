@@ -28,11 +28,15 @@ import { subjectFromSession } from '../../domain/auth/session';
 import { AuthzSubject } from '../../domain/authz/policy';
 import {
   canManageCatalog,
+  describeCriterionFlags,
   describePublishBlock,
+  latestVersion,
   publishBlocks,
 } from '../../domain/catalog/policy';
 import {
   AuditCriterion,
+  AuditCriterionInput,
+  AuditCriterionVersion,
   CatalogIndicator,
   CatalogScope,
   RegionalConfig,
@@ -690,8 +694,10 @@ function ConfigCard({ config, podeGerir, onChanged }: {
   onChanged: () => void;
 }) {
   const { catalog } = useRepositories();
-  const [code, setCode] = useState('');
-  const [question, setQuestion] = useState('');
+  /** Critério cujo formulário de NOVA VERSÃO está aberto; `null` = nenhum. */
+  const [novaVersaoDe, setNovaVersaoDe] = useState<string | null>(null);
+  /** Formulário de CRIAÇÃO aberto? Um formulário por vez, para não confundir o operador. */
+  const [criando, setCriando] = useState(false);
 
   const ultima = config.versions[config.versions.length - 1];
 
@@ -734,48 +740,236 @@ function ConfigCard({ config, podeGerir, onChanged }: {
           Nenhum critério. Marcar Auditoria Mensal exige ao menos um critério publicado e ativo.
         </Text>
       )}
-      {config.criteria.map((cr: AuditCriterion) => (
-        <View key={cr.id} style={styles.versionRow}>
-          <View style={styles.versionInfo}>
-            <Text style={styles.versionName}>{cr.code}</Text>
-            <Text style={styles.muted} numberOfLines={2}>
-              {cr.versions[cr.versions.length - 1]?.question ?? ''}
-            </Text>
-          </View>
-          {cr.versions.filter((v) => v.status === 'draft').map((v) => (
-            podeGerir ? (
-              <AppButton
-                key={v.id} compact variant="secondary" title={`Publicar v${v.versionNumber}`}
-                onPress={() => aplicar(catalog.publishCriterionVersion(v.id), 'Critério publicado.', onChanged)}
-              />
-            ) : null
-          ))}
-        </View>
-      ))}
+      {config.criteria.map((cr: AuditCriterion) => {
+        const atual = latestVersion(cr.versions);
+        return (
+          <View key={cr.id} style={styles.criterionBlock}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.versionName}>{cr.code}</Text>
+              <LifecycleBadge lifecycle={cr.lifecycle} />
+            </View>
 
-      {podeGerir && (
-        <View style={styles.criterionForm}>
+            {cr.versions.map((v) => (
+              <View key={v.id} style={styles.versionRow}>
+                <View style={styles.versionInfo}>
+                  <Text style={styles.versionName}>v{v.versionNumber} · {v.question}</Text>
+                  {v.description ? <Text style={styles.muted}>{v.description}</Text> : null}
+                  {v.guidance ? <Text style={styles.muted}>Orientação: {v.guidance}</Text> : null}
+                  <Text style={styles.muted}>
+                    {describeCriterionFlags(v)} · ordem {v.sortOrder}{v.active ? '' : ' · versão inativa'}
+                  </Text>
+                </View>
+                <StatusBadge status={v.status} />
+                {v.status === 'draft' && podeGerir && (
+                  <AppButton
+                    compact variant="secondary" title={`Publicar v${v.versionNumber}`}
+                    onPress={() => aplicar(catalog.publishCriterionVersion(v.id), 'Critério publicado.', onChanged)}
+                  />
+                )}
+              </View>
+            ))}
+
+            {podeGerir && (
+              <View style={styles.inline}>
+                <AppButton
+                  compact variant="secondary"
+                  title={novaVersaoDe === cr.id ? 'Fechar nova versão' : 'Nova versão'}
+                  onPress={() => { setCriando(false); setNovaVersaoDe(novaVersaoDe === cr.id ? null : cr.id); }}
+                />
+                {cr.lifecycle === 'active' && (
+                  <AppButton
+                    compact variant="secondary" title="Inativar"
+                    onPress={() => aplicar(
+                      catalog.setCriterionLifecycle(cr.id, 'inactive'),
+                      'Critério inativado: deixa de entrar nas próximas auditorias. As já criadas não mudam.',
+                      onChanged,
+                    )}
+                  />
+                )}
+                {cr.lifecycle === 'inactive' && (
+                  <AppButton
+                    compact variant="secondary" title="Reativar"
+                    onPress={() => aplicar(catalog.setCriterionLifecycle(cr.id, 'active'), 'Critério reativado.', onChanged)}
+                  />
+                )}
+              </View>
+            )}
+
+            {podeGerir && novaVersaoDe === cr.id && atual && (
+              <CriterionForm
+                titulo={`Nova versão de ${cr.code}`}
+                inicial={atual}
+                onCancel={() => setNovaVersaoDe(null)}
+                onSubmit={(input) => aplicar(
+                  catalog.addCriterionVersion(cr.id, input),
+                  'Nova versão criada em rascunho. Publique quando estiver correta; a anterior encerra a vigência ao publicar.',
+                  () => { setNovaVersaoDe(null); onChanged(); },
+                )}
+              />
+            )}
+          </View>
+        );
+      })}
+
+      {podeGerir && !criando && (
+        <AppButton
+          compact title="Adicionar critério"
+          onPress={() => { setNovaVersaoDe(null); setCriando(true); }}
+        />
+      )}
+      {podeGerir && criando && (
+        <CriterionForm
+          titulo="Novo critério de processo"
+          pedirCodigo
+          onCancel={() => setCriando(false)}
+          onSubmit={(input, code) => aplicar(
+            catalog.createCriterion(config.id, code ?? '', input),
+            'Critério criado em rascunho. Publique para que entre nas próximas auditorias.',
+            () => { setCriando(false); onChanged(); },
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
+function LifecycleBadge({ lifecycle }: { lifecycle: AuditCriterion['lifecycle'] }) {
+  const rotulo = lifecycle === 'active' ? 'Ativo' : lifecycle === 'inactive' ? 'Inativo' : 'Rascunho';
+  const caixa = lifecycle === 'active' ? styles.badgePublished
+    : lifecycle === 'inactive' ? styles.badgeInactive : styles.badgeDraft;
+  const texto = lifecycle === 'active' ? styles.badgeTextPublished
+    : lifecycle === 'inactive' ? styles.badgeTextInactive : styles.badgeTextDraft;
+  return (
+    <View style={[styles.badge, caixa]}>
+      <Text style={[styles.badgeText, texto]}>{rotulo}</Text>
+    </View>
+  );
+}
+
+/**
+ * Formulário de critério de processo com os dez campos de D4 que o operador
+ * decide — os dois restantes (vigência e ativo) nascem do servidor na criação
+ * (`now()`, `true`) e só mudam por nova versão/inativação.
+ *
+ * Serve à CRIAÇÃO (pede o código) e à NOVA VERSÃO (pré-carregada com a versão
+ * mais recente). Até 22/08/2026 a tela coletava só código e pergunta, e os
+ * outros sete parâmetros ficavam nos defaults do servidor sem o operador ver —
+ * era a lacuna L-1 do laboratório de simulação.
+ */
+function CriterionForm({ titulo, inicial, pedirCodigo, onSubmit, onCancel }: {
+  titulo: string;
+  inicial?: AuditCriterionVersion;
+  pedirCodigo?: boolean;
+  onSubmit: (input: AuditCriterionInput, code?: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [code, setCode] = useState('');
+  const [question, setQuestion] = useState(inicial?.question ?? '');
+  const [description, setDescription] = useState(inicial?.description ?? '');
+  const [guidance, setGuidance] = useState(inicial?.guidance ?? '');
+  const [sortOrder, setSortOrder] = useState(String(inicial?.sortOrder ?? 0));
+  const [required, setRequired] = useState<boolean>(inicial?.required ?? true);
+  const [evidenceRequired, setEvidenceRequired] = useState<boolean>(inicial?.evidenceRequired ?? false);
+  const [allowsNa, setAllowsNa] = useState<boolean>(inicial?.allowsNa ?? false);
+  const [requiresJustification, setRequiresJustification] = useState<boolean>(
+    inicial?.requiresJustification ?? false,
+  );
+  const [salvando, setSalvando] = useState(false);
+
+  const podeSalvar = question.trim() !== '' && (!pedirCodigo || code.trim() !== '');
+
+  async function salvar() {
+    setSalvando(true);
+    await onSubmit(
+      {
+        question: question.trim(),
+        description: description.trim() || undefined,
+        guidance: guidance.trim() || undefined,
+        sortOrder: Number(sortOrder) || 0,
+        required,
+        evidenceRequired,
+        allowsNa,
+        // Sem N/A a justificativa é inerte; gravar `false` evita prometer portão que não existe.
+        requiresJustification: allowsNa && requiresJustification,
+      },
+      pedirCodigo ? code.trim() : undefined,
+    );
+    setSalvando(false);
+  }
+
+  return (
+    <View style={styles.criterionForm}>
+      <Text style={styles.cardTitle}>{titulo}</Text>
+
+      {pedirCodigo && (
+        <>
+          <Text style={styles.label}>Código</Text>
           <TextInput
             style={styles.input} value={code} onChangeText={setCode}
-            placeholder="Código do critério (ex.: CRIT-01)" accessibilityLabel="Código do critério"
+            placeholder="ex.: CRIT-01" accessibilityLabel="Código do critério"
             autoCapitalize="characters"
           />
-          <TextInput
-            style={[styles.input, styles.inputMultiline]} value={question} onChangeText={setQuestion}
-            placeholder="Pergunta de processo (a rotina existe e é executada?)"
-            accessibilityLabel="Pergunta do critério" multiline
-          />
-          <AppButton
-            compact title="Adicionar critério"
-            disabled={code.trim() === '' || question.trim() === ''}
-            onPress={() => aplicar(
-              catalog.createCriterion(config.id, code, { question }),
-              'Critério criado em rascunho.',
-              () => { setCode(''); setQuestion(''); onChanged(); },
-            )}
-          />
-        </View>
+        </>
       )}
+
+      <Text style={styles.label}>Pergunta de processo</Text>
+      <TextInput
+        style={[styles.input, styles.inputMultiline]} value={question} onChangeText={setQuestion}
+        placeholder="A rotina existe e é executada?" accessibilityLabel="Pergunta do critério" multiline
+      />
+
+      <Text style={styles.label}>Descrição</Text>
+      <TextInput
+        style={[styles.input, styles.inputMultiline]} value={description} onChangeText={setDescription}
+        placeholder="O que este critério avalia (opcional)" accessibilityLabel="Descrição do critério" multiline
+      />
+
+      <Text style={styles.label}>Orientação ao auditor</Text>
+      <TextInput
+        style={[styles.input, styles.inputMultiline]} value={guidance} onChangeText={setGuidance}
+        placeholder="Como verificar in loco (opcional)" accessibilityLabel="Orientação do critério" multiline
+      />
+
+      <Text style={styles.label}>Ordem de exibição</Text>
+      <TextInput
+        style={styles.input} value={sortOrder} onChangeText={setSortOrder}
+        keyboardType="numeric" accessibilityLabel="Ordem do critério"
+      />
+
+      <View style={styles.switchRow}>
+        <Text style={styles.switchLabel}>Obrigatório (sem resposta, a auditoria não é enviada)</Text>
+        <Switch value={required} onValueChange={setRequired} accessibilityLabel="Critério obrigatório" />
+      </View>
+      <View style={styles.switchRow}>
+        <Text style={styles.switchLabel}>Evidência obrigatória</Text>
+        <Switch value={evidenceRequired} onValueChange={setEvidenceRequired} accessibilityLabel="Evidência obrigatória" />
+      </View>
+      <View style={styles.switchRow}>
+        <Text style={styles.switchLabel}>Permite "não aplicável"</Text>
+        <Switch value={allowsNa} onValueChange={setAllowsNa} accessibilityLabel="Permite não aplicável" />
+      </View>
+      <View style={styles.switchRow}>
+        <Text style={[styles.switchLabel, !allowsNa && styles.switchLabelDisabled]}>
+          Exige justificativa no "não aplicável"
+        </Text>
+        <Switch
+          value={allowsNa && requiresJustification} onValueChange={setRequiresJustification}
+          disabled={!allowsNa} accessibilityLabel="Exige justificativa no não aplicável"
+        />
+      </View>
+
+      <Text style={styles.hint}>
+        O critério nasce em rascunho e só entra nas próximas auditorias depois de publicado.
+        Auditorias já criadas não mudam — os critérios delas estão materializados.
+      </Text>
+
+      <View style={styles.inline}>
+        <AppButton compact variant="secondary" title="Cancelar" onPress={onCancel} />
+        <AppButton
+          compact title={pedirCodigo ? 'Criar critério' : 'Criar nova versão'}
+          disabled={!podeSalvar} loading={salvando} onPress={salvar}
+        />
+      </View>
     </View>
   );
 }
@@ -819,6 +1013,8 @@ const styles = StyleSheet.create({
   badgeTextPublished: { color: colors.success },
   badgeDraft: { backgroundColor: colors.background },
   badgeTextDraft: { color: colors.inkMuted },
+  badgeInactive: { backgroundColor: colors.warningSoft },
+  badgeTextInactive: { color: colors.warning },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
   versionRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
@@ -835,6 +1031,10 @@ const styles = StyleSheet.create({
   inlineField: { flex: 1, minWidth: 90 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: spacing.xs },
   switchLabel: { fontSize: 13, color: colors.ink, flexShrink: 1 },
+  switchLabelDisabled: { color: colors.inkMuted },
+  criterionBlock: {
+    gap: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm,
+  },
   blockBox: {
     backgroundColor: colors.warningSoft, borderRadius: radius.sm,
     padding: spacing.md, borderWidth: 1, borderColor: colors.warning,

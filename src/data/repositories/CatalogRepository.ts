@@ -135,6 +135,8 @@ interface RawConfig {
   regionId?: string; region_id?: string;
   indicatorDefinitionId?: string; indicator_definition_id?: string;
   indicatorCode?: string;
+  /** Leitura direta: o código vem do embed da definição (`indicator_definitions(code)`). */
+  indicator_definitions?: { code?: string | null } | Array<{ code?: string | null }> | null;
   versions?: RawConfigVersion[];
   indicator_regional_config_versions?: RawConfigVersion[];
   criteria?: RawCriterion[];
@@ -235,6 +237,19 @@ function toCriterion(raw: RawCriterion): AuditCriterion {
   };
 }
 
+/**
+ * Código do indicador na leitura direta da tabela. O PostgREST devolve o embed
+ * de uma FK para-um como objeto; se vier como lista (forma genérica), lê-se o
+ * primeiro. Sem ele o cartão da configuração se chamava apenas "Indicador" e o
+ * operador não sabia a qual indicador estava acrescentando critério.
+ */
+function indicatorCodeFromEmbed(embed: RawConfig['indicator_definitions']): string | null {
+  if (!embed) return null;
+  const um = Array.isArray(embed) ? embed[0] : embed;
+  const code = um?.code;
+  return typeof code === 'string' && code !== '' ? code : null;
+}
+
 function toConfig(raw: RawConfig): RegionalConfig {
   const versions = raw.versions ?? raw.indicator_regional_config_versions ?? [];
   const criteria = raw.criteria ?? raw.audit_criteria ?? [];
@@ -242,7 +257,7 @@ function toConfig(raw: RawConfig): RegionalConfig {
     id: raw.id,
     regionId: pick(raw.regionId, raw.region_id) ?? '',
     indicatorDefinitionId: pick(raw.indicatorDefinitionId, raw.indicator_definition_id) ?? '',
-    indicatorCode: raw.indicatorCode ?? '',
+    indicatorCode: raw.indicatorCode ?? indicatorCodeFromEmbed(raw.indicator_definitions) ?? '',
     versions: byVersion(versions.map((v) => ({
       id: v.id,
       versionNumber: pick(v.versionNumber, v.version_number) ?? 0,
@@ -289,6 +304,7 @@ const INDICATOR_SELECT =
 
 const CONFIG_SELECT =
   'id, region_id, indicator_definition_id, '
+  + 'indicator_definitions(code), '
   + 'indicator_regional_config_versions(id, version_number, indicator_version_id, theme_version_id, '
   + 'sort_order, target, tolerance, weight, active, include_in_assisted_management, '
   + 'include_in_monthly_audit, status, effective_from, effective_to), '

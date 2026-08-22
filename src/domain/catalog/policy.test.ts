@@ -12,9 +12,11 @@ import {
   canManageCatalog,
   canManageScope,
   canSeeScope,
+  describeCriterionFlags,
   describePublishBlock,
   hasPublishedActiveCriterion,
   isInForce,
+  latestVersion,
   overlaps,
   publishBlocks,
   reachesRegion,
@@ -229,5 +231,31 @@ describe('vigência meio-aberta [from, to)', () => {
 
   it('sem versão publicada vigente não há operação — o estado normal de quem não adotou', () => {
     expect(versionInForce([], '2026-03-01')).toBeNull();
+  });
+});
+
+describe('critérios de processo — resumo para a tela', () => {
+  it('a versão mais recente é a de maior número, rascunho ou publicada, em qualquer ordem', () => {
+    expect(latestVersion([{ versionNumber: 2 }, { versionNumber: 3 }, { versionNumber: 1 }])?.versionNumber).toBe(3);
+    expect(latestVersion([])).toBeNull();
+  });
+
+  it('os quatro parâmetros de D4 viram texto, e "exige justificativa" só aparece com N/A', () => {
+    expect(describeCriterionFlags({
+      required: true, evidenceRequired: false, allowsNa: false, requiresJustification: false,
+    })).toBe('obrigatório');
+    expect(describeCriterionFlags({
+      required: false, evidenceRequired: true, allowsNa: false, requiresJustification: false,
+    })).toBe('opcional · evidência obrigatória');
+    expect(describeCriterionFlags({
+      required: true, evidenceRequired: true, allowsNa: true, requiresJustification: true,
+    })).toBe('obrigatório · evidência obrigatória · permite N/A com justificativa');
+    expect(describeCriterionFlags({
+      required: true, evidenceRequired: false, allowsNa: true, requiresJustification: false,
+    })).toBe('obrigatório · permite N/A');
+    // Justificativa sem N/A é inerte no servidor: não se anuncia portão inexistente.
+    expect(describeCriterionFlags({
+      required: true, evidenceRequired: false, allowsNa: false, requiresJustification: true,
+    })).toBe('obrigatório');
   });
 });

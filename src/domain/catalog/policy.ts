@@ -14,6 +14,7 @@ import { AuthzSubject, hasRole, isAdmin } from '../authz/policy';
 import { IndicatorDirection } from '../model';
 import {
   AuditCriterion,
+  AuditCriterionVersion,
   CatalogScope,
   RegionalConfigVersion,
   ValidityInterval,
@@ -156,4 +157,34 @@ export function versionInForce<T extends { status: string; validity: ValidityInt
   at: string,
 ): T | null {
   return versions.find((v) => v.status === 'published' && isInForce(v.validity, at)) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Critérios de processo — o que a tela precisa dizer sobre cada versão
+// ---------------------------------------------------------------------------
+
+/**
+ * A versão mais recente (maior `versionNumber`), seja rascunho ou publicada.
+ * É a que pré-carrega o formulário de "nova versão" e a que a lista resume.
+ */
+export function latestVersion<T extends { versionNumber: number }>(versions: T[]): T | null {
+  if (versions.length === 0) return null;
+  return versions.reduce((a, b) => (b.versionNumber > a.versionNumber ? b : a));
+}
+
+/**
+ * Os quatro parâmetros de D4 que mudam a resposta do auditor, em texto — para
+ * que o operador leia o que configurou sem abrir cada versão. Nunca só cor.
+ *
+ * "Exige justificativa" só faz sentido quando o critério permite N/A; sem N/A a
+ * flag é inerte no servidor (`app.guard_criterion_answer_coherence`) e não é
+ * anunciada aqui, para não prometer um portão que não existe.
+ */
+export function describeCriterionFlags(
+  v: Pick<AuditCriterionVersion, 'required' | 'evidenceRequired' | 'allowsNa' | 'requiresJustification'>,
+): string {
+  const partes: string[] = [v.required ? 'obrigatório' : 'opcional'];
+  if (v.evidenceRequired) partes.push('evidência obrigatória');
+  if (v.allowsNa) partes.push(v.requiresJustification ? 'permite N/A com justificativa' : 'permite N/A');
+  return partes.join(' · ');
 }
