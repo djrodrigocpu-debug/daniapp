@@ -9,7 +9,10 @@
 > backup lógico verificado antes.**
 
 Data: 22/08/2026 · base `a79a4a0` · commits `6eaf402` (0054) · `02b2968` (UI de critérios) ·
-`536371a` (docs) — `origin/main` continua em `a79a4a0` (`git push` não autorizado)
+`536371a` (docs) · `ce6b900` (aplicação remota) — **pushados** em 22/08/2026 sob autorização
+expressa; **deploy da Vercel verificado por conteúdo servido** (`https://daniapp-gamma.vercel.app`,
+bundle `index-a0785b6cf28a40b88f7520e60ffa2a11.js`, 2.132.963 bytes: "Criar nova vers" presente,
+"Inativar" presente, versão 1.3.5, ref `plnbgdabciwygsmnyddy` ×1, homologação/staging ×0)
 
 ---
 
@@ -153,8 +156,8 @@ da migration).
 
 | # | Pendência | Natureza |
 |---|---|---|
-| 1 | **`git push`** de `main` (4 commits) para `origin` — dispara o deploy da Vercel com a UI nova de critérios; o destrave do admin já vale porque é server-side | autorização do proprietário |
-| 3 | Gate humano da UI de critérios (L-1) e da Gestão Assistida pelo admin na interface real | gate humano |
+| ~~1~~ ✅ | ~~`git push` de `main`~~ — **feito em 22/08/2026** (`a79a4a0..ce6b900`); deploy da Vercel verificado por conteúdo servido (ver cabeçalho) | concluído |
+| 3 | Gate humano da UI de critérios (L-1) e da Gestão Assistida pelo admin na interface real — agora possível no ambiente publicado | gate humano |
 | 4 | Regional/Coordenador executarem em nome do GC? | decisão empresarial (não presumir) |
 | 5 | Definição empresarial dos critérios mensais (o que bloqueia ligar a Mensal) | decisão empresarial |
 | 6 | A-04 pesos · A-01 `target_band` · A-07 · Gate 17 Etapa B · 40 códigos | inalteradas |

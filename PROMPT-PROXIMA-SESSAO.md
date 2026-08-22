@@ -118,9 +118,10 @@ Coordenador **não mudaram**. Ver Matriz §13 e Decisões §12. A 0054 foi **APL
 na homologação `qjvpkaurihjvzktlinhp` (restaurada da pausa pelo proprietário) e na produção
 `plnbgdabciwygsmnyddy`** — `migration list` 54/54 nos dois, 22/22 validações, contagens idênticas
 antes/depois; backup lógico pré-0054 em `E:\AACE_Backups\producao-pre-0054-20260822-1839`
-(+ espelho em `C:\Users\Asus\Documents\AACE_Backups_espelho`). Commits locais feitos; **`git
-push` NÃO autorizado nesta sessão** — o bundle da Vercel segue o de 03/08 (o destrave do admin é
-server-side e já vale; a UI nova de critérios só sobe com o push).
+(+ espelho em `C:\Users\Asus\Documents\AACE_Backups_espelho`). Commits **pushados**
+(`main` = `origin/main` = `ce6b900` + este fecho) e **deploy da Vercel verificado por conteúdo
+servido** em 22/08/2026: bundle `index-a0785b6c…js` com a UI nova de critérios, versão 1.3.5,
+ref de produção e zero refs de homologação/staging.
 
 ## Restrições permanentes
 
@@ -176,8 +177,8 @@ mesmas 52 migrations e a autorizacao esta provada em producao por impersonacao.
 
 Migrations aditivas apenas, proximo numero livre 0055. A 0053 (tolerancia %)
 e a 0054 (ADMIN SUPERCONJUNTO DOS PAPEIS, 22/08/2026) estao em homologacao
-E em producao (54/54, validadas). main local esta 4 commits a frente de
-origin/main — git push NAO foi autorizado; a Vercel ainda serve o bundle
-de 03/08. Autoria exclusiva do proprietario e sem mencao a IA. A Fase 13
-NAO foi iniciada.
+E em producao (54/54, validadas). main = origin/main (pushado em 22/08) e
+a Vercel serve o bundle novo (verificado por conteudo: UI de criterios,
+1.3.5, ref de producao). Autoria exclusiva do proprietario e sem mencao a
+IA. A Fase 13 NAO foi iniciada.
 ```
