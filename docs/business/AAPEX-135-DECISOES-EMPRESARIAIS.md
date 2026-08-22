@@ -136,7 +136,7 @@ anti-auto-validação · `validated_by` · `validated_at`.
 
 | Papel | Pode |
 |---|---|
-| **ADMIN** | gestão **global** de temas, indicadores, critérios, ponderações e exportações |
+| **ADMIN** | gestão **global** de temas, indicadores, critérios, ponderações e exportações — e, desde **22/08/2026**, **tudo que os demais papéis podem executar** (ver **§12**) |
 | **GERENTE REGIONAL** | gestão **dentro da própria região** |
 | **COORDENADOR** | consulta, acompanhamento, validação e exportação **do próprio escopo** |
 | **GERENTE DE CANAL** | registro de resultados, Gestão Assistida, Auditoria Mensal, diagnósticos e planos — **sem editar metas, temas ou definições** |
@@ -554,3 +554,48 @@ sido testado lá.
 > definição.
 
 **Com isso a Fase 12-B fica ENCERRADA.** A Fase 13 não foi iniciada.
+
+---
+
+## 12. O Administrador é SUPERCONJUNTO dos papéis (22/08/2026)
+
+**Responsável:** proprietário do produto · **Data:** 22/08/2026 · **Forma:** instrução direta —
+*"já foi citado diversas vezes que o admin pode tudo no app; ele continua bloqueado para funções de
+categorias inferiores à sua"*.
+
+### A decisão
+
+> **Tudo que um Gerente de Canal, um Coordenador ou um Gerente Regional pode executar, o
+> Administrador também pode.** Em particular: abrir, registrar e fechar o ciclo da Gestão
+> Assistida; criar, responder, anexar evidência, registrar plano e enviar a Auditoria Mensal;
+> criar e atualizar planos de ação de qualquer origem — em qualquer parceiro.
+
+**Esta decisão supersede, para o ADMIN, a nota ¹ da Matriz de Permissões §3/§4/§5** (*"regra de
+negócio ainda não declarada — não presumir"*), que era o fundamento técnico de `app.is_admin()` não
+ser atalho em `app.is_assisted_operator` (0039) e nas guardas de autoria da 0044. A nota ¹ **continua
+valendo para REGIONAL e COORDENADOR**: para eles nada foi decidido.
+
+### O que permanece, por ser invariante e não permissão
+
+- **Anti-auto-validação (Masterplan §5.3, T02):** ninguém valida a própria avaliação nem o próprio
+  plano — o Administrador incluído. Como o admin passou a poder **enviar** auditoria aberta por
+  outro, a regra ganhou um segundo sujeito: `evaluations.submitted_by` registra quem enviou, e
+  `validate_evaluation` recusa **autor e remetente**. Sem isso o admin preencheria e aprovaria o
+  mesmo documento.
+- **Escrita direta RPC-only**, imutabilidade de snapshot e de critérios materializados, cutover e
+  expurgo admin-only, catálogo por `can_manage_catalog` — inalterados.
+
+### Como foi materializada
+
+Migration **0054** (`admin_superset_operational_roles`), aditiva: `app.is_assisted_operator` admin-aware;
+patch textual sobre o corpo vigente de `open/save/close_assisted_cycle`, `start_monthly_audit`,
+`save_criterion_answer`, `submit_monthly_audit`, `save_action_plan`, `validate_evaluation`,
+`app.reserve_evidence_upload_legacy` e `app.remove_evidence_legacy`; coluna `evaluations.submitted_by`;
+`app.can_validate` com admin. Espelhos de domínio (`canOperateAssisted`, `canOperateMonthly`,
+`canValidate`) e testes invertidos com a razão escrita. Detalhe técnico em
+[Matriz §13](../architecture/AAPEX-135-MATRIZ-DE-PERMISSOES.md).
+
+### O que esta decisão NÃO decide
+
+Regional e Coordenador executando em nome do GC (continua não declarado) · A-01 · A-04 · A-07 ·
+critérios da Auditoria Mensal (continuam sem definição empresarial) · Gate 17 Etapa B.

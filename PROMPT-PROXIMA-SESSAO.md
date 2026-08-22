@@ -40,8 +40,8 @@ main       = origin/main                 ponta documental da Fase 12-B
 branch     aapex-1.3.5-assisted-management-monthly-audit  = origin, ponta 11a10c7
 árvore     limpa
 versão     1.3.5 · build 9              PUBLICADA
-migrations 0001-0052 · próximo livre 0053
-testes     2329 verdes em 138 arquivos
+migrations 0001-0054 · próximo livre 0055   (0053 tolerância %, 0054 admin superconjunto)
+testes     ver o rodapé da última sessão — nunca copiar número antigo
 REPORT_FORMAT_VERSION          1.3.3   (PRESERVAR)
 MONTHLY_REPORT_FORMAT_VERSION  1.3.5
 
@@ -106,15 +106,21 @@ staging       qcixfsdyfpankpatbays   CONGELADO e INTOCADO
 **Armadilha resolvida:** a cláusula de escape da 0047, que mantinha a semanal aberta para quem
 tivesse rascunho, foi **removida pela 0052**. Não há mais rascunho e não há mais escape.
 
-**Armadilha que permanece, e vale decorar:** no fluxo **legado** `start_evaluation` exigia só
-`has_operation_access` — por isso um **admin abria** checklist. Na **Gestão Assistida**,
-`is_assisted_operator` exige `channel_manager` **com vínculo**, e o **admin não abre** ciclo.
-Admin vendo bloco vazio **não é defeito de escopo**.
+**Armadilha ENCERRADA em 22/08/2026 (migration 0054 — admin superconjunto):** até então
+`is_assisted_operator` exigia `channel_manager` **com vínculo** e o **admin não abria** ciclo nem
+iniciava Auditoria Mensal; a Matriz §3 nota ¹ tratava isso como "regra não declarada". O proprietário
+declarou: **tudo que GC, Coordenador ou Regional podem executar, o admin também pode.** A 0054
+estendeu `is_assisted_operator`, os quatro checks inline de papel, as cinco guardas de AUTORIA da
+Auditoria Mensal (responder, enviar, reservar/remover evidência, plano de não conformidade) e
+`app.can_validate`. **A anti-auto-validação continua** e ganhou `evaluations.submitted_by`: quem
+ENVIA não valida (o admin que preenche e envia auditoria alheia não a aprova). Regional e
+Coordenador **não mudaram**. Ver Matriz §13 e Decisões §12. A 0054 está **só local** (PGlite) até
+autorização de `db push`.
 
 ## Restrições permanentes
 
 - **Staging `qcixfsdyfpankpatbays` continua CONGELADO.** Não vincular, não consultar.
-- Migrations **aditivas** apenas; próximo número livre **0052**.
+- Migrations **aditivas** apenas; próximo número livre **0055** (0054 existe e está só local).
 - Autoria exclusiva `djrodrigocpu-debug <djrodrigocpu@gmail.com>`; **nenhuma menção a IA**.
 - Sem force-push, sem rebase, sem amend, sem reescrita de histórico.
 - `REPORT_FORMAT_VERSION 1.3.3` **preservada**; `MONTHLY_REPORT_FORMAT_VERSION 1.3.5`.
@@ -163,6 +169,8 @@ interface. Por decisao do responsavel em 03/08/2026 isso NAO e gate de release
 — o primeiro ciclo nasce do uso normal. A logica esta provada em PGlite com as
 mesmas 52 migrations e a autorizacao esta provada em producao por impersonacao.
 
-Migrations aditivas apenas, proximo numero livre 0053. Autoria exclusiva do
-proprietario e sem mencao a IA. A Fase 13 NAO foi iniciada.
+Migrations aditivas apenas, proximo numero livre 0055. A 0053 (tolerancia %)
+esta em producao; a 0054 (ADMIN SUPERCONJUNTO DOS PAPEIS, 22/08/2026) esta SO
+LOCAL e aguarda autorizacao de db push em homologacao e producao. Autoria
+exclusiva do proprietario e sem mencao a IA. A Fase 13 NAO foi iniciada.
 ```

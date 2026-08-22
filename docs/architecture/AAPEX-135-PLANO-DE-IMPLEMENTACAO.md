@@ -167,7 +167,8 @@ originalmente exigiria uma migration referenciando coluna inexistente.
 - [x] `sem_dado` distinto de não conformidade — e **impede o fechamento**, sem virar não
       conformidade (regra provisória, ver §8 abaixo);
 - [x] GC abre ciclo só nos próprios parceiros; ADMIN, REGIONAL e COORDENADOR **consultam e não
-      executam** (teste 30);
+      executam** (teste 30) — *supersedido para o ADMIN em 22/08/2026 (migration 0054, admin
+      superconjunto); os testes correspondentes foram invertidos. Ver Matriz §13*;
 - [x] `anon` e `PUBLIC` sem grant nas tabelas novas; `authenticated` só com `SELECT`; RLS forçada.
 
 **Regra provisória declarada — `sem_dado` no fechamento.** Nenhum documento canônico define o que

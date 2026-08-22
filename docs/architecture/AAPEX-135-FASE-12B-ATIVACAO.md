@@ -229,7 +229,14 @@ e em SC igualmente. Configurar "por estado" criaria estrutura que o modelo não 
 | Coordenador | 4 | 13/13 | só na coordenadoria |
 | Gerente de Canal | 2 | 13/13 | só nos seus parceiros |
 
-> **O Administrador vê tudo, mas não lança nada na Gestão Assistida.**
+> **SUPERSEDIDO em 22/08/2026 (migration 0054).** O proprietário decidiu que o Administrador é
+> **superconjunto dos papéis**: ele abre, registra e fecha ciclo, e cria/responde/envia Auditoria
+> Mensal em qualquer parceiro. O bloco vazio descrito abaixo passou a ser **preenchível pelo próprio
+> admin**. O texto original é mantido como registro do estado em 02/08/2026 — ver
+> [Matriz §13](AAPEX-135-MATRIZ-DE-PERMISSOES.md) e
+> [Decisões §12](../business/AAPEX-135-DECISOES-EMPRESARIAIS.md).
+>
+> *(Texto de 02/08/2026)* **O Administrador vê tudo, mas não lança nada na Gestão Assistida.**
 > `app.is_assisted_operator` exige papel `channel_manager` **e** vínculo com a operação;
 > `app.is_admin()` **deliberadamente não é atalho**, e isso é testado. Abrir, registrar e fechar
 > ciclo é exclusivo do GC responsável — leitura por `app.has_operation_access`, execução por

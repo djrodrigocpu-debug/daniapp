@@ -52,31 +52,38 @@ catálogo são *admin-only*; D7 concede ao Gerente Regional gestão **dentro da 
 
 ## 3. Matriz — Gestão Assistida
 
+> **Vigente desde 22/08/2026 (migration 0054):** o **ADMINISTRADOR é superconjunto dos papéis** —
+> decisão do proprietário, registrada em [Decisões Empresariais §12](../business/AAPEX-135-DECISOES-EMPRESARIAIS.md).
+> A coluna ADMIN abaixo reflete isso. A redação anterior desta seção está preservada em **§13**.
+
 | Ação | ADMIN | REGIONAL | COORDENADOR | GC |
 |---|---|---|---|---|
-| Abrir ciclo semanal | ❌¹ | ❌¹ | ❌¹ | ✅ **seus parceiros** |
-| Registrar valor realizado | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| Registrar diagnóstico | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| Criar plano, responsável, prazo | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| Fechar ciclo | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
+| Abrir ciclo semanal | ✅ **global** | ❌¹ | ❌¹ | ✅ **seus parceiros** |
+| Registrar valor realizado | ✅ global | ❌¹ | ❌¹ | ✅ seus parceiros |
+| Registrar diagnóstico | ✅ global | ❌¹ | ❌¹ | ✅ seus parceiros |
+| Criar plano, responsável, prazo | ✅ global | ❌¹ | ❌¹ | ✅ seus parceiros |
+| Fechar ciclo | ✅ global | ❌¹ | ❌¹ | ✅ seus parceiros |
 | **Editar meta durante o registro** | ❌ | ❌ | ❌ | ❌ |
 | Consultar ciclos | ✅ global | ✅ região | ✅ coordenação | ✅ seus parceiros |
 | Exportar | ✅ global | ✅ região | ✅ coordenação | ✅ seus parceiros |
 
-¹ *A execução é do GC responsável pelo parceiro. Se a operação exigir que outro papel registre em
-nome do GC, isso é regra de negócio ainda não declarada — não presumir.*
+¹ *A execução é do GC responsável pelo parceiro **e do Administrador** (superconjunto, 22/08/2026).
+Para REGIONAL e COORDENADOR a regra continua **não declarada — não presumir**: se a operação vier a
+exigir que um deles registre em nome do GC, é decisão empresarial nova.*
 
-> ✅ **IMPLEMENTADO em 01/08/2026** (migrations 0039–0041). A execução é guardada por
-> `app.is_assisted_operator(operation_id)`: exige o papel `channel_manager` **e** vínculo com aquela
-> operação. A leitura usa `app.has_operation_access`, que é o alcance da linha *"Consultar ciclos"*.
+> ✅ **IMPLEMENTADO em 01/08/2026** (migrations 0039–0041) e **ESTENDIDO em 22/08/2026** (0054).
+> A execução é guardada por `app.is_assisted_operator(operation_id)`: devolve verdadeiro para o
+> **Administrador** em qualquer operação que alcance, **ou** para o papel `channel_manager` **com**
+> vínculo com aquela operação. A leitura usa `app.has_operation_access`, que é o alcance da linha
+> *"Consultar ciclos"*.
 >
-> **`app.is_admin()` NÃO é atalho aqui, e isso é testado.** Um administrador que tente abrir,
-> registrar ou fechar recebe *"apenas o gerente de canal responsavel executa a Gestao Assistida"* —
-> a mesma recusa que um coordenador ou um regional. É a leitura literal da nota ¹: ter permissão
-> administrativa não é ser o responsável operacional pelo parceiro.
+> **O ator real fica registrado:** `recorded_by`, `closed_by`, `created_by` do plano recebem
+> `auth.uid()`. Quem abriu continua sendo o autor do ciclo — o admin que fecha um ciclo aberto pelo
+> GC aparece em `closed_by`, não em `author_user_id`.
 >
 > **A escrita direta não existe:** as tabelas novas não têm policy de `INSERT`/`UPDATE`/`DELETE`, e
-> `authenticated` só recebe `SELECT`. Toda escrita passa por RPC `security definer`.
+> `authenticated` só recebe `SELECT`. Toda escrita passa por RPC `security definer` — inclusive para
+> o admin (§8.2).
 
 **O GC não edita metas, temas ou definições.** Ele consome o catálogo; não o altera.
 
@@ -84,16 +91,28 @@ nome do GC, isso é regra de negócio ainda não declarada — não presumir.*
 
 | Ação | ADMIN | REGIONAL | COORDENADOR | GC |
 |---|---|---|---|---|
-| Criar auditoria da competência | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| Responder critérios | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| Anexar evidência | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| Marcar N/A com justificativa | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| Enviar para validação | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| **Validar / aprovar** | ✅ | ✅ região | ✅ **coordenação** | ❌ |
-| Devolver | ✅ | ✅ região | ✅ coordenação | ❌ |
+| Criar auditoria da competência | ✅ **global** | ❌¹ | ❌¹ | ✅ seus parceiros |
+| Responder critérios | ✅ global² | ❌¹ | ❌¹ | ✅ seus parceiros (autor) |
+| Anexar evidência | ✅ global² | ❌¹ | ❌¹ | ✅ seus parceiros (autor) |
+| Marcar N/A com justificativa | ✅ global² | ❌¹ | ❌¹ | ✅ seus parceiros (autor) |
+| Registrar plano de não conformidade | ✅ global² | ❌¹ | ❌¹ | ✅ seus parceiros (autor) |
+| Enviar para validação | ✅ global² | ❌¹ | ❌¹ | ✅ seus parceiros (autor) |
+| **Validar / aprovar** | ✅ ³ | ✅ região | ✅ **coordenação** | ❌ |
+| Devolver | ✅ ³ | ✅ região | ✅ coordenação | ❌ |
 | Consultar aprovada + PDF | ✅ global | ✅ região | ✅ coordenação | ✅ seus parceiros |
 | **Alterar snapshot aprovado** | ❌ | ❌ | ❌ | ❌ |
 | **Alterar critérios materializados** | ❌ | ❌ | ❌ | ❌ |
+
+² *Desde 22/08/2026 (0054) o Administrador age também sobre auditoria **aberta por outro autor**:
+as guardas de autoria de `save_criterion_answer`, `submit_monthly_audit`, `reserve_evidence_upload`,
+`remove_evidence` e do plano de não conformidade abrem exceção para `app.is_admin()`. O autor
+(`author_user_id`) continua sendo quem abriu; quem responde fica em `answered_by`; quem envia fica
+em `evaluations.submitted_by` (coluna nova da 0054).*
+
+³ *Anti-auto-validação vale para **todos**, inclusive o Administrador: `validate_evaluation` recusa
+o **autor** e, desde a 0054, também **quem enviou** (`submitted_by`). Um admin que preencha e envie a
+auditoria de um GC **não** pode aprová-la — o coordenador ou o regional aprovam. Provado em
+`monthly_audit.integration.test.ts` ("ADMIN superconjunto (0054)").*
 
 Os dois últimos são **imutáveis por gatilho**, não por permissão. Já provado: alterar snapshot pelo
 PostgREST devolve `42501`.
@@ -102,13 +121,21 @@ PostgREST devolve `42501`.
 
 | Ação | ADMIN | REGIONAL | COORDENADOR | GC |
 |---|---|---|---|---|
-| Criar plano | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| Atualizar status | ❌¹ | ❌¹ | ❌¹ | ✅ seus parceiros |
-| **Validar plano concluído** | ✅ | ✅ região | ✅ coordenação | ⚠️ **nunca o próprio criador** |
+| Criar plano | ✅ **global** | ❌¹ | ❌¹ | ✅ seus parceiros |
+| Atualizar status | ✅ global | ❌¹ | ❌¹ | ✅ seus parceiros |
+| **Validar plano concluído** | ✅ ⚠️ | ✅ região ⚠️ | ✅ coordenação ⚠️ | ❌ |
 | Consultar / exportar | ✅ global | ✅ região | ✅ coordenação | ✅ seus parceiros |
 | **Gravar `overdue` manualmente** | ❌ | ❌ | ❌ | ❌ |
 
-**Anti-auto-validação preservada:** `validated_by ≠ criador`, via `app.can_validate`.
+⚠️ **Anti-auto-validação preservada para todas as colunas:** `validated_by ≠ created_by`
+(`app.guard_action_plan_write`, 0025). O Administrador que **cria** um plano — o que passou a poder
+fazer em 22/08/2026 (0054) — **não o valida**; outro validador valida. Provado em
+`action_plan_governance.integration.test.ts`.
+
+> **Criar/atualizar plano pelo admin:** o ramo assistido de `save_action_plan` passa por
+> `app.is_assisted_operator` (admin-aware desde a 0054); o ramo mensal abre exceção para
+> `app.is_admin()` na guarda de autoria; o legado sempre exigiu só `has_operation_access`.
+> `update_action_status` nunca restringiu o admin.
 
 > ✅ **Achado O-11 FECHADO em 02/08/2026.** O teste dirigido levou o plano até `done` — estado a
 > partir do qual `app.action_transition_allowed('done','validated')` devolve **verdadeiro**, o que
@@ -305,15 +332,19 @@ migrations `0006` e `0031`.
 ¹ *A guarda é `app.has_operation_access(operation_id)` — **alcance da operação**, e nada mais.
 Diferente da Gestão Assistida, o modelo legado **nunca** exigiu papel específico para iniciar.*
 
-> **O contraste que gera falso diagnóstico, e vale decorar:**
+> **O contraste que gerava falso diagnóstico (registro histórico, válido até 22/08/2026):**
 >
-> | | Iniciar exige | Consequência |
+> | | Iniciar exigia | Consequência |
 > |---|---|---|
-> | **Legado** | `has_operation_access` | o **admin abre** checklist |
-> | **Gestão Assistida** | `is_assisted_operator` (papel `channel_manager` **+** vínculo) | o **admin NÃO abre** ciclo |
+> | **Legado** | `has_operation_access` | o **admin abria** checklist |
+> | **Gestão Assistida** | `is_assisted_operator` (papel `channel_manager` **+** vínculo) | o **admin NÃO abria** ciclo |
 >
-> Os dois modelos convivem de propósito. Confundi-los faz um bloco vazio na tela do
-> administrador parecer defeito de escopo, quando é a regra funcionando.
+> Os dois modelos conviviam de propósito, e confundi-los fazia um bloco vazio na tela do
+> administrador parecer defeito de escopo.
+>
+> **SUPERSEDIDO em 22/08/2026 (migration 0054):** `app.is_assisted_operator` passou a devolver
+> verdadeiro para o Administrador. O contraste deixou de existir — o admin abre ciclo e inicia
+> auditoria mensal em qualquer parceiro. Ver **§13**.
 
 ### O estado a partir de 02/08/2026
 
@@ -347,4 +378,64 @@ por existirem 2 aprovadas.
 
 Se o modelo legado for algum dia **reaberto**, a pergunta *"quem deveria poder iniciar
 checklist legado?"* volta — e ela **nunca foi decidida empresarialmente**, só herdada do
-código. Não reabrir sem decidir.
+código. Não reabrir sem decidir. (A decisão de 22/08/2026 a responde **para o Administrador**,
+que é superconjunto; para Regional, Coordenador e GC continua em aberto.)
+
+---
+
+## 13. Administrador como SUPERCONJUNTO dos papéis (22/08/2026 · migration 0054)
+
+**Decisão do proprietário**, tomada em 22/08/2026 e registrada em
+[Decisões Empresariais §12](../business/AAPEX-135-DECISOES-EMPRESARIAIS.md): *tudo que um Gerente
+de Canal, um Coordenador ou um Gerente Regional pode fazer, o Administrador também pode.* Até então
+as seções §3, §4 e §5 marcavam ❌¹ para o ADMIN na execução da Gestão Assistida, da Auditoria
+Mensal e dos planos, amparadas na nota ¹ — *"regra de negócio ainda não declarada — não presumir"*.
+A regra foi declarada.
+
+### O que mudou no servidor
+
+| Ponto | Antes | Depois (0054) |
+|---|---|---|
+| `app.is_assisted_operator(op)` | papel `channel_manager` **e** vínculo | `app.is_admin() and has_operation_access(op)` **ou** (GC **e** vínculo) |
+| `open_assisted_cycle` · `save_assisted_entry` · `close_assisted_cycle` · `start_monthly_audit` | `if not app.has_role('channel_manager')` | `if not (app.is_admin() or app.has_role('channel_manager'))` |
+| Frase de recusa (Regional/Coordenador) | *"apenas o gerente de canal responsavel executa …"* | *"apenas o gerente de canal responsavel **ou um administrador** executa …"* |
+| `save_action_plan` ramo mensal | só o **autor** da auditoria | autor **ou** admin |
+| `save_criterion_answer` · `submit_monthly_audit` | só o **autor** | autor **ou** admin; `submitted_by` registra quem enviou |
+| `app.reserve_evidence_upload_legacy` · `app.remove_evidence_legacy` | só o **autor** | autor **ou** admin (reserva → upload → confirmação continuam exigindo o mesmo ator) |
+| `validate_evaluation` | recusa o autor | recusa o autor **e quem enviou** (`submitted_by`) |
+| `app.can_validate` (policy de escrita direta em `validations`) | só `coordinator` | `coordinator` **ou** admin; recusa autor e remetente |
+
+### O que NÃO mudou
+
+- **REGIONAL e COORDENADOR**: continuam consultando e validando, sem executar. Para eles a nota ¹
+  segue valendo.
+- **Anti-auto-validação**: ninguém valida a própria avaliação (autor **ou** remetente) nem o próprio
+  plano (`created_by`). O admin está dentro da regra, não fora.
+- **Escrita direta**: as onze tabelas novas continuam RPC-only, inclusive para o admin (§8.2).
+- **Catálogo, cutover, expurgo, ponderação**: já eram admin-global; nada a estender.
+
+### Como foi provado
+
+Suíte PGlite com as 54 migrations: `assisted_management.integration.test.ts` (admin abre sem
+vínculo, registra, cria plano e fecha ciclo aberto pelo GC; Coordenador/Regional seguem recusados),
+`monthly_audit.integration.test.ts` (bloco *"ADMIN superconjunto (0054)"*: inicia, responde, anexa
+e remove evidência, envia auditoria alheia e **não** a valida; como autor também não; auditoria
+anterior à 0054 com `submitted_by` nulo continua validável), `authorization_surface.integration.test.ts`
+(retrato do banco muda no caminho positivo do admin; Regional/Coordenador recebem a frase nova),
+`action_plan_governance.integration.test.ts` (admin criador não valida o próprio plano) e os
+espelhos de domínio `assisted/policy.test.ts`, `monthlyAudit/policy.test.ts`, `authz/policy.test.ts`.
+
+> **Nenhuma asserção foi apagada em silêncio.** Os testes que afirmavam "admin recusado" foram
+> invertidos com a razão escrita no próprio arquivo, como manda a convenção do projeto.
+
+### Redação anterior de §3 (preservada)
+
+> *A execução é do GC responsável pelo parceiro. Se a operação exigir que outro papel registre em
+> nome do GC, isso é regra de negócio ainda não declarada — não presumir.* — **`app.is_admin()`
+> NÃO é atalho aqui, e isso é testado.** Um administrador que tente abrir, registrar ou fechar
+> recebe *"apenas o gerente de canal responsavel executa a Gestao Assistida"* — a mesma recusa que
+> um coordenador ou um regional.
+
+Essa leitura valeu de 01/08/2026 a 22/08/2026 e foi **o motivo** de o administrador ver o bloco da
+Gestão Assistida vazio e os botões recusarem — comportamento que o proprietário classificou como
+bloqueio indevido, e não como regra desejada.
