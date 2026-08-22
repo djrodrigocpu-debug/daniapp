@@ -114,13 +114,18 @@ estendeu `is_assisted_operator`, os quatro checks inline de papel, as cinco guar
 Auditoria Mensal (responder, enviar, reservar/remover evidência, plano de não conformidade) e
 `app.can_validate`. **A anti-auto-validação continua** e ganhou `evaluations.submitted_by`: quem
 ENVIA não valida (o admin que preenche e envia auditoria alheia não a aprova). Regional e
-Coordenador **não mudaram**. Ver Matriz §13 e Decisões §12. A 0054 está **só local** (PGlite) até
-autorização de `db push`.
+Coordenador **não mudaram**. Ver Matriz §13 e Decisões §12. A 0054 foi **APLICADA em 22/08/2026
+na homologação `qjvpkaurihjvzktlinhp` (restaurada da pausa pelo proprietário) e na produção
+`plnbgdabciwygsmnyddy`** — `migration list` 54/54 nos dois, 22/22 validações, contagens idênticas
+antes/depois; backup lógico pré-0054 em `E:\AACE_Backups\producao-pre-0054-20260822-1839`
+(+ espelho em `C:\Users\Asus\Documents\AACE_Backups_espelho`). Commits locais feitos; **`git
+push` NÃO autorizado nesta sessão** — o bundle da Vercel segue o de 03/08 (o destrave do admin é
+server-side e já vale; a UI nova de critérios só sobe com o push).
 
 ## Restrições permanentes
 
 - **Staging `qcixfsdyfpankpatbays` continua CONGELADO.** Não vincular, não consultar.
-- Migrations **aditivas** apenas; próximo número livre **0055** (0054 existe e está só local).
+- Migrations **aditivas** apenas; próximo número livre **0055** (0054 aplicada em homologação e produção em 22/08/2026).
 - Autoria exclusiva `djrodrigocpu-debug <djrodrigocpu@gmail.com>`; **nenhuma menção a IA**.
 - Sem force-push, sem rebase, sem amend, sem reescrita de histórico.
 - `REPORT_FORMAT_VERSION 1.3.3` **preservada**; `MONTHLY_REPORT_FORMAT_VERSION 1.3.5`.
@@ -170,7 +175,9 @@ interface. Por decisao do responsavel em 03/08/2026 isso NAO e gate de release
 mesmas 52 migrations e a autorizacao esta provada em producao por impersonacao.
 
 Migrations aditivas apenas, proximo numero livre 0055. A 0053 (tolerancia %)
-esta em producao; a 0054 (ADMIN SUPERCONJUNTO DOS PAPEIS, 22/08/2026) esta SO
-LOCAL e aguarda autorizacao de db push em homologacao e producao. Autoria
-exclusiva do proprietario e sem mencao a IA. A Fase 13 NAO foi iniciada.
+e a 0054 (ADMIN SUPERCONJUNTO DOS PAPEIS, 22/08/2026) estao em homologacao
+E em producao (54/54, validadas). main local esta 4 commits a frente de
+origin/main — git push NAO foi autorizado; a Vercel ainda serve o bundle
+de 03/08. Autoria exclusiva do proprietario e sem mencao a IA. A Fase 13
+NAO foi iniciada.
 ```

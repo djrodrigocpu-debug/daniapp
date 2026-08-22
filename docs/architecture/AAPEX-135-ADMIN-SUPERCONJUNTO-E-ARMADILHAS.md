@@ -4,10 +4,12 @@
 > Canal, um Coordenador ou um Gerente Regional executa, o Administrador também executa.
 > Materializada pela **migration 0054** (só local), espelhos de domínio, testes invertidos e
 > documentação. Na mesma sessão a UI de critérios mensais (lacuna **L-1**) ganhou os campos de D4,
-> "Nova versão" e "Inativar/Reativar". **Nada foi commitado, pushado ou aplicado em ambiente
-> remoto.**
+> "Nova versão" e "Inativar/Reativar". **Commitada localmente (3 commits sobre `a79a4a0`, sem
+> `git push`) e APLICADA em homologação e produção no mesmo dia, sob autorização expressa, com
+> backup lógico verificado antes.**
 
-Data: 22/08/2026 · base `main = origin/main = a79a4a0` · árvore com alterações **não commitadas**
+Data: 22/08/2026 · base `a79a4a0` · commits `6eaf402` (0054) · `02b2968` (UI de critérios) ·
+`536371a` (docs) — `origin/main` continua em `a79a4a0` (`git push` não autorizado)
 
 ---
 
@@ -126,14 +128,32 @@ que permanece" virou "armadilha encerrada").
 | `npm run build:web` (preflight + `expo export --clear`) | exportado; bundle 2.1 MB |
 | Bundle contém a UI nova ("Criar nova versão", "Exige justificativa", "Orientação ao auditor", copy de Validações) | sim |
 | Bundle aponta para a homologação (`.env` local), zero `service_role` | sim — ref `qjvpkaurihjvzktlinhp`; produção/staging ausentes |
-| Runtime no Supabase real, smoke humano, leitor de tela | **NÃO EXECUTADOS** |
+| Smoke humano, leitor de tela | **NÃO EXECUTADOS** |
+
+### 5.1 Aplicação remota (REAL REMOTO, 22/08/2026, autorização expressa)
+
+Ordem canônica **homologação → produção**. A homologação estava **pausada** (INACTIVE há 19
+dias) e foi restaurada pelo proprietário no painel antes do push.
+
+| Ambiente | Antes | Ato | Depois |
+|---|---|---|---|
+| Homologação `qjvpkaurihjvzktlinhp` | 53 remotas · dry-run = só 0054 · marcador do laboratório = 1 | `db push --linked --yes` via guarda (`AAPEX_ALVO=homologacao`) | **54/54, 0 divergentes** · 22/22 validações · contagens idênticas (194 planos · 112 ciclos · 1.456 medições · 28 auditorias · 2.119 eventos) |
+| Produção `plnbgdabciwygsmnyddy` | backup lógico **verificado por hash** (45 tabelas · 192 linhas · 65 arquivos + README) em `E:\AACE_Backups\producao-pre-0054-20260822-1839` + espelho em `C:` · 53 remotas · dry-run = só 0054 · marcador = 0 · unidades reais | `db push --linked --yes` via guarda | **54/54, 0 divergentes** · 22/22 validações · contagens idênticas (17 usuários · 14 operações · 0 avaliações · 0 ciclos · 3 planos · 13 eventos · 13 configs · 0 critérios) |
+
+Validação pós-push: `scratchpad/fase12/validacao-0054.sql` (22 consultas: marcador de alvo,
+54 migrations, corpos das 12 funções com os trechos novos, coluna `submitted_by` anulável,
+utilitário descartado, `anon` sem EXECUTE, `authenticated` com EXECUTE nas 8 RPCs, legados sem
+EXECUTE, RLS forçada 44/44, 0 gatilhos desabilitados, contagens).
+
+**PITR continua desabilitado** — o export lógico pré-0054 é o único artefato de recuperação; o
+`README_RESTORE.txt` traz o runbook (funções a partir de `funcoes.json`, `drop column`, registro
+da migration).
 
 ## 6. Pendências depois desta sessão
 
 | # | Pendência | Natureza |
 |---|---|---|
-| 1 | **`db push` da 0054** em homologação e depois produção (backup lógico antes; PITR desabilitado) | autorização do proprietário |
-| 2 | **Commit** das alterações (autoria exclusiva, sem menção a IA) | autorização |
+| 1 | **`git push`** de `main` (4 commits) para `origin` — dispara o deploy da Vercel com a UI nova de critérios; o destrave do admin já vale porque é server-side | autorização do proprietário |
 | 3 | Gate humano da UI de critérios (L-1) e da Gestão Assistida pelo admin na interface real | gate humano |
 | 4 | Regional/Coordenador executarem em nome do GC? | decisão empresarial (não presumir) |
 | 5 | Definição empresarial dos critérios mensais (o que bloqueia ligar a Mensal) | decisão empresarial |
