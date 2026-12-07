@@ -57,6 +57,10 @@ npm run typecheck
 npm run build:web
 ```
 
-## Limite atual
+## Ambiente de uso
 
-Esta é uma versão demonstrativa e guarda os dados localmente no aparelho ou navegador. Ainda não há servidor, banco de dados compartilhado ou autenticação real de produção.
+No modo de demonstração em desenvolvimento, use o acesso de teste. No ambiente corporativo configurado, entre com seu acesso individual pelo Supabase Auth. Consulte o [guia de operação e deploy](docs/OPERACAO_E_DEPLOY_AAPEX_V2.md) para os requisitos de cada ambiente.
+
+## Manuais de operação
+
+- **AAPEx** · [Primeiro uso](docs/lancamento/aapex/LEIA-PRIMEIRO.md) · [Guia para IA](docs/lancamento/aapex/OPERACAO-IA.json)
