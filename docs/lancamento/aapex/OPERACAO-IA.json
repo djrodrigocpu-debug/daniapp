@@ -9,7 +9,7 @@
   ],
   "criterio_de_aceite": "Verifique a mesma operação, semana, indicador e estado após reabrir. Diferencie rascunho, plano criado e semana concluída. O relatório oficial externo continua a fonte do número consultado.",
   "retomada": "Se Gestão Assistida estiver indisponível, confira o ambiente, o perfil e se a funcionalidade está habilitada para a operação. Em erro de carga, use Tentar novamente e reconcilie o ciclo antes de repetir uma gravação.",
-  "limites": "A edição de demonstração e o ambiente corporativo têm autenticação e dados distintos. O assistente usa apenas dados do perfil autorizado. Fechar ciclo tem efeito operacional e exige essa intenção.",
+  "limites": "A edição de demonstração e o ambiente corporativo têm autenticação e dados distintos. O assistente usa apenas dados do perfil autorizado. Concluir semana tem efeito operacional e exige essa intenção.",
   "referencias_relativas_ao_repositorio": [
     "docs/business/AAPEX-135-MODELO-OPERACIONAL.md",
     "docs/OPERACAO_E_DEPLOY_AAPEX_V2.md",

@@ -22,7 +22,7 @@ Se Gestão Assistida estiver indisponível, confira o ambiente, o perfil e se a 
 
 ## Limites desta edição
 
-A edição de demonstração e o ambiente corporativo têm autenticação e dados distintos. O assistente usa apenas dados do perfil autorizado. Fechar ciclo tem efeito operacional e exige essa intenção.
+A edição de demonstração e o ambiente corporativo têm autenticação e dados distintos. O assistente usa apenas dados do perfil autorizado. Concluir semana tem efeito operacional e exige essa intenção.
 
 [Guia para IA](OPERACAO-IA.json)
 
