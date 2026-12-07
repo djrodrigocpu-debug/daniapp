@@ -60,3 +60,7 @@ npm run build:web
 ## Limite atual
 
 Esta é uma versão demonstrativa e guarda os dados localmente no aparelho ou navegador. Ainda não há servidor, banco de dados compartilhado ou autenticação real de produção.
+
+## Manuais de operação
+
+- **AAPEx** · [Primeiro uso](docs/lancamento/aapex/LEIA-PRIMEIRO.md) · [Guia para IA](docs/lancamento/aapex/OPERACAO-IA.json)
